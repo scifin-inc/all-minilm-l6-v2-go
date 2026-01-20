@@ -14,14 +14,12 @@ import (
 //go:embed tokenizer.json
 var embeddedTokenizer []byte
 
-//go:embed model.onnx
-var onnxModel []byte
-
 type Model struct {
 	tk      tokenizer.Tokenizer
 	session *ort.DynamicAdvancedSession
 
 	runtimePath string
+	modelPath   string
 }
 
 type ModelOption = func(*Model)
@@ -29,6 +27,12 @@ type ModelOption = func(*Model)
 func WithRuntimePath(path string) ModelOption {
 	return func(m *Model) {
 		m.runtimePath = path
+	}
+}
+
+func WithModelPath(path string) ModelOption {
+	return func(m *Model) {
+		m.modelPath = path
 	}
 }
 
@@ -57,6 +61,18 @@ func NewModel(opts ...ModelOption) (*Model, error) {
 	err = ort.InitializeEnvironment()
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize onnx runtime: %w", err)
+	}
+
+	// Determine model path
+	modelPath := model.modelPath
+	if modelPath == "" {
+		modelPath = "all_minilm_l6_v2/model.onnx"
+	}
+
+	// Read model file
+	onnxModel, err := os.ReadFile(modelPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read model file %s: %w", modelPath, err)
 	}
 
 	// Create a dynamic session that accepts tensors at runtime
